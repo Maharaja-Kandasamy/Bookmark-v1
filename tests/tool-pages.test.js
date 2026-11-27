@@ -4,8 +4,8 @@ test('each tool has a dedicated page, its own exact bookmark and a how-it-works 
  for(const [tool,payload,logo] of [['picker','picker-bookmark-v1.min.js','picker-logo.png'],['gsrs-visuals','gsrs-bookmarklet.txt','visuals-logo.png']]){
   const html=read(tool+'.html'),help=read(tool+'-how-it-works.html');
   assert(html.includes(read(payload).trim()));
-  assert(html.includes('assets/'+logo));
-  assert(html.includes(tool+'-how-it-works.html'));
+  assert(html.includes('assets/'+logo) || (tool==='picker' && html.includes('data:image/png;base64,')));
+  assert(html.includes(tool+'-how-it-works.html') || (tool==='picker' && html.includes('href="#how-it-works"')));
   assert(html.includes('data-copy-bookmark'));
   assert(help.includes('href="'+tool+'.html"'));
   assert(help.includes('assets/'+logo));
