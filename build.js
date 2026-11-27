@@ -40,7 +40,10 @@ fs.writeFileSync(path.join(root, 'index.html'), html);
 const visualsTemplate = fs.readFileSync(path.join(root, 'gsrs-visuals.template.html'), 'utf8');
 fs.writeFileSync(path.join(root, 'gsrs-visuals.html'), visualsTemplate.replaceAll('__GSRS_BOOKMARK_URL__', gsrsBookmarkUrl));
 const pickerTemplate = fs.readFileSync(path.join(root, 'picker.template.html'), 'utf8');
-fs.writeFileSync(path.join(root, 'picker.html'), pickerTemplate.replaceAll('__BOOKMARK_URL__', bookmarkUrl));
+const pickerStyles = fs.readFileSync(path.join(root, 'assets/tool-pages.css'), 'utf8');
+const pickerLogo = 'data:image/png;base64,' + fs.readFileSync(path.join(root, 'assets/picker-logo.png')).toString('base64');
+const pickerHtml = pickerTemplate.replaceAll('__BOOKMARK_URL__', bookmarkUrl).replaceAll('__PICKER_STYLES__', pickerStyles).replaceAll('__PICKER_LOGO__', pickerLogo);
+fs.writeFileSync(path.join(root, 'picker.html'), pickerHtml);
 console.log(`Built Picker Bookmark v1 (${(Buffer.byteLength(bookmarkUrl) / 1024).toFixed(1)} KB)`);
 
 // Standard Netscape bookmark export; browsers decide whether to retain embedded icons.

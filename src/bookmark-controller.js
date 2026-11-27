@@ -109,11 +109,11 @@
       invalidate();
       extraction = null;
       if (found?.error) {
-        store.set({ status: 'error', diagnostic: found.diagnostic || 'You need to be in the Manual screen to activate me.', diagnosticCode: found.error, source: null, results: [], searchGroup: null, linksSearch: null, tdIds: [], initialCandidates: [], observations: [], plan: [], progress: 0, total: 0, activeQuery: null });
+        store.set({ status: 'error', diagnostic: found.diagnostic || 'You need to be in the Manual screen to activate me.', diagnosticCode: found.error, source: null, results: [], resultsReady:false, searchGroup: null, linksSearch: null, tdIds: [], initialCandidates: [], observations: [], plan: [], progress: 0, total: 0, activeQuery: null });
         return found;
       }
       extraction = found;
-      store.set({ status: 'ready', profile: found.profile, source: normalized, initialCandidates: found.candidates || [], sourceRowCount: found.sourceRowCount, initialCandidateCount: found.initialCandidateCount, results: [], searchGroup: null, linksSearch: null, tdIds: [], observations: [], plan: [], progress: 0, total: 0, activeQuery: null, diagnostic: '', diagnosticCode: '' });
+      store.set({ status: 'ready', profile: found.profile, source: normalized, initialCandidates: found.candidates || [], sourceRowCount: found.sourceRowCount, initialCandidateCount: found.initialCandidateCount, results: [], resultsReady:false, searchGroup: null, linksSearch: null, tdIds: [], observations: [], plan: [], progress: 0, total: 0, activeQuery: null, diagnostic: '', diagnosticCode: '' });
       return found;
     }
 
@@ -154,7 +154,7 @@
         const result={...current,status:'incomplete',observations:previousCaptures,plan,progress:plan.length,total:plan.length,diagnostic:current.diagnostic||'All planned searches are already complete.'};
         store.set(result);return result;
       }
-      store.set({searchGroup:group,plan,observations:previousCaptures,results:[],activeQuery:null,progress:previousCaptures.length,total:plan.length});
+      store.set({searchGroup:group,plan,observations:previousCaptures,results:[],resultsReady:false,activeQuery:null,progress:previousCaptures.length,total:plan.length});
       if(!pendingPlan.length)return {status:'completed',observations:previousCaptures,plan,progress:plan.length,total:plan.length};
       searchSession=Adapter.beginSearchSession?.(current.profile) || null;
       if(searchSession?.ok===false){
@@ -189,7 +189,7 @@
       if (group === 'all' && runResult.status === 'completed' && tdIds.length) {
         const aborter = new AbortController();
         completionAborter = aborter;
-        store.set({status:'waiting',results,tdIds,activeQuery:{type:'links',label:`Reviewing links for the top ${tdIds.length} matches...`},progress:plan.length,total:plan.length+1});
+        store.set({status:'waiting',results,resultsReady:allSearchesComplete,tdIds,activeQuery:{type:'links',label:`Reviewing links for the top ${tdIds.length} matches...`},progress:plan.length,total:plan.length+1});
         try {
           if(await waitBeforeFinalSearch(aborter.signal)){
             linksSearch = await root.PickerBookmarkLinks.execute(tdIds,{profile:current.profile,session:searchSession,signal:aborter.signal,timeoutMs:queryTimeoutMs,stableMs,beforeSubmit:waitForContinue,
@@ -202,7 +202,7 @@
         if (destroyed || runRevision !== revision) return {status:'cancelled',observations:[],results:[]};
       }
       const linksIncomplete = linksSearch && linksSearch.status !== 'complete';
-      const result = { ...runResult, searchGroup:group, plan, results, linksSearch, tdIds, activeQuery: null,
+      const result = { ...runResult, searchGroup:group, plan, results, resultsReady:allSearchesComplete, linksSearch, tdIds, activeQuery: null,
         ...(linksSearch ? {status:linksSearch.status==='cancelled'?'cancelled':linksIncomplete?'incomplete':'completed',progress:plan.length+(linksIncomplete?0:1),total:plan.length+1,
           diagnostic:linksIncomplete ? `Ranked results saved. Final Links search incomplete: ${linksSearch.diagnostic || 'Search did not finish'}. TDs: ${tdIds.join(',')}` : `Top ${tdIds.length} TDs searched in Links: ${tdIds.join(',')}`} : {}) };
       store.set(result);
