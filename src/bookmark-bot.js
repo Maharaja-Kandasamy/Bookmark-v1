@@ -140,12 +140,16 @@
       $('.fill').style.width = total ? `${Math.min(100, progress / total * 100)}%` : '0%';
       $('.progress-text').textContent = state.activeQuery ? `${progress}/${total} — ${state.activeQuery.label}` : `${progress}/${total} — ${state.status || 'ready'}`;
       const busy=['running','waiting','paused'].includes(state.status); $('.run').disabled=busy||!source.bannerName; $('.google-search').disabled=!googleQuery; $('.retry').disabled=busy||state.status!=='incomplete'; $('.pause').disabled=!busy; setButtonLabel($('.pause'),state.status==='paused'?'Continue':'Pause'); $('.cancel').disabled=!busy;
+      $('.address-search').disabled=!address(); $('.map-search').disabled=!address(); $('.copy-store').disabled=!cleanStoreCopy([source.bannerName,source.storeNumber,source.address,source.city,source.state,source.zip,source.phone]);
+      $('.recover').disabled=busy||!recovery?.recover||!recoveryContext.batchId||!recoveryContext.filterCaptured;
       const progressLabel = root.PickerBookmarkProgress.describeProgress(state);
       $('.bot-progress').textContent = progressLabel;
       $('.bot-status').hidden = open || state.status === 'ready';
       $('.quick-stop').hidden = !busy;
+      $('.quick-stop').disabled = !busy;
       $('.quick-pause').hidden = !busy;
       $('.quick-pause').textContent = state.status === 'paused' ? 'Continue' : 'Pause';
+      $('.quick-pause').disabled = !busy;
       $('.quick-pause').setAttribute('aria-label', state.status === 'paused' ? 'Continue searches' : 'Pause searches');
       $('.quick-pause').title = state.status === 'paused' ? 'Continue remaining searches' : 'Pause after the current search finishes';
       $('.google-banner-state').disabled = !source.bannerName || !source.state;
@@ -233,9 +237,14 @@
       if(sourceChanged || renderedResults!==nextResults || (!nextResults.length && renderedEmptyStatus!==state.status)){
       renderedResults=nextResults;renderedEmptyStatus=state.status;
       const results=$('.matches-results'); results.textContent='';
-      (state.results||[]).forEach((item,index)=>{ const candidate=item.candidate||item; const card=document.createElement('article'); card.className=`result ${item.directMatch?'direct':String(item.classification||'').startsWith('Exact')?'exact':''}`; card.setAttribute('role','listitem'); card.innerHTML=`<span class="match-rank">Rank ${index+1}</span><span class="result-type">MATCH FOUND · TD</span><div class="result-heading"><h4></h4><span class="record-status"></span></div><p class="kind"></p><p class="where"></p><p class="why"></p><p class="conflicts"></p><div class="result-actions"><button class="btn" data-icon="copy" data-result="td" data-index="${index}">TD Copy</button><button class="btn" data-icon="copy" data-result="full" data-index="${index}">Full Copy</button></div>`; const rawStatus=Engine.cleanText(candidate.storeStatus || candidate.copyFields?.find(field => /^(?:STORE_STATUS|SL_STORE_STATUS|RS_STORE_STATUS|STATUS)$/i.test(field.header))?.value); const pill=card.querySelector('.record-status'); const statusKey=rawStatus.toLowerCase().replace(/[^a-z]/g,''); const knownStatus={open:'Open',closed:'Closed',unverified:'Unverified',unverifyed:'Unverified',duplicate:'Duplicate'}; pill.textContent=knownStatus[statusKey] || rawStatus || 'Status unavailable'; pill.dataset.status=statusKey==='unverifyed'?'unverified':statusKey; pill.title=rawStatus ? `Record status: ${rawStatus}` : 'Record status was not provided'; card.querySelector('h4').textContent=candidate.bannerName||`SL_ID ${candidate.slId||'Unknown'}`; card.querySelector('.kind').textContent=item.classification||'Potential duplicate'; card.querySelector('.where').textContent=[candidate.address,candidate.city,candidate.state,candidate.zip].filter(Boolean).join(', '); const explanation=Engine.explainCandidate(state.source,item); card.querySelector('.why').textContent=explanation.summary; card.querySelector('.conflicts').textContent=explanation.conflicts.join('; '); decorateIcons(card); results.appendChild(card); });
+      (state.results||[]).forEach((item,index)=>{ const candidate=item.candidate||item; const card=document.createElement('article'); card.className=`result ${item.directMatch?'direct':String(item.classification||'').startsWith('Exact')?'exact':''}`; card.setAttribute('role','listitem'); card.innerHTML=`<span class="match-rank">Rank ${index+1}</span><span class="result-type">MATCH FOUND · TD</span><div class="result-heading"><h4></h4><span class="record-status"></span></div><p class="kind"></p><p class="where"></p><p class="why"></p><p class="conflicts"></p><div class="result-actions"><button class="btn" data-icon="search" data-search-td="${index}">Search TD</button><button class="btn" data-icon="copy" data-result="td" data-index="${index}">TD Copy</button><button class="btn" data-icon="copy" data-result="full" data-index="${index}">Full Copy</button></div>`; const rawStatus=Engine.cleanText(candidate.storeStatus || candidate.copyFields?.find(field => /^(?:STORE_STATUS|SL_STORE_STATUS|RS_STORE_STATUS|STATUS)$/i.test(field.header))?.value); const pill=card.querySelector('.record-status'); const statusKey=rawStatus.toLowerCase().replace(/[^a-z]/g,''); const knownStatus={open:'Open',closed:'Closed',unverified:'Unverified',unverifyed:'Unverified',duplicate:'Duplicate'}; pill.textContent=knownStatus[statusKey] || rawStatus || 'Status unavailable'; pill.dataset.status=statusKey==='unverifyed'?'unverified':statusKey; pill.title=rawStatus ? `Record status: ${rawStatus}` : 'Record status was not provided'; card.querySelector('h4').textContent=candidate.bannerName||`SL_ID ${candidate.slId||'Unknown'}`; card.querySelector('.kind').textContent=item.classification||'Potential duplicate'; card.querySelector('.where').textContent=[candidate.address,candidate.city,candidate.state,candidate.zip].filter(Boolean).join(', '); const explanation=Engine.explainCandidate(state.source,item); card.querySelector('.why').textContent=explanation.summary; card.querySelector('.conflicts').textContent=explanation.conflicts.join('; '); const validTd=/^\d+$/.test(String(candidate.slId||'')); card.querySelector('[data-search-td]').disabled=busy||state.resultsReady!==true||!validTd; card.querySelector('[data-result="td"]').disabled=!Engine.formatTdCopy(candidate); card.querySelector('[data-result="full"]').disabled=!Engine.formatFullCopy(candidate); decorateIcons(card); results.appendChild(card); });
       if (!(state.results||[]).length) { const empty=document.createElement('div');empty.className='empty';empty.textContent=state.resultsReady?'No matching TDs were found in the completed searches.':['running','waiting','paused'].includes(state.status)?'The ranked list appears after every planned search finishes.':state.status==='incomplete'&&observations.length?'Some searches are incomplete. Retry them to collect and rank all available TDs.':'Run checks to see ranked matches.';results.appendChild(empty); }
       }
+      $('.matches-results').querySelectorAll('[data-search-td]').forEach(button=>{
+        const item=nextResults[Number(button.dataset.searchTd)];
+        const candidate=item?.candidate||item||{};
+        button.disabled=busy||state.resultsReady!==true||!/^\d+$/.test(String(candidate.slId||''));
+      });
       if(open || !positioned){position();positioned=true;}
     }
     function safeRender(next){
@@ -287,6 +296,13 @@
       if(target.classList.contains('close')) return closePanel();
       if(target.classList.contains('matches-open')) { if(state.resultsReady===true&&(state.results||[]).length){resultsDialogOpen=true;$('.matches-panel').hidden=false;} return; }
       if(target.classList.contains('matches-close')) { resultsDialogOpen=false;$('.matches-panel').hidden=true;return; }
+      if(target.dataset.searchTd!=null) {
+        const item=(state.results||[])[Number(target.dataset.searchTd)];
+        const candidate=item?.candidate||item;
+        if(!candidate?.slId)return;
+        controller.searchTd(candidate.slId).then(result=>{if(result?.status!=='complete'&&result?.status!=='busy')$('.notice').textContent=result?.diagnostic||'The TD search did not complete.';}).catch(error=>{ $('.notice').textContent=`TD search failed: ${error.message}`; });
+        return;
+      }
       if(target.classList.contains('capture-toggle')) { capturesCollapsed=!capturesCollapsed; shadow.querySelector('.capture-content').hidden=capturesCollapsed; target.textContent=capturesCollapsed?'Show raw captures':'Hide raw captures'; target.setAttribute('aria-expanded',String(!capturesCollapsed)); return; }
       if(target.classList.contains('quick-stop')) { controller.cancel(); return; }
       if(target.dataset.search || target.classList.contains('run') || target.classList.contains('retry')) { if(open)closePanel(); return controller.run(target.dataset.search || (target.classList.contains('retry') ? store.get()?.searchGroup || 'all' : 'all'),target.classList.contains('retry')).catch(error=>{ $('.notice').textContent=error.message; $('.bot').title=error.message; }); }

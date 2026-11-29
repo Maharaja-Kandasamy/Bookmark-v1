@@ -53,6 +53,19 @@ test('ranked TD search uses the existing form without a separate Links control',
  assert.equal(result.status,'complete');assert.equal(cleared,1);assert.equal(submitted,1);assert.equal(restored,1);assert.equal(td.value,'original');
 });
 
+test('single TD search selects only the TD filter and enters only that ID',async()=>{
+ const td=input('TDLINX_STORE_CODE');td.value='old';
+ const checkbox={checked:false,disabled:false,getClientRects:()=>[{}],closest:()=>null,click(){this.checked=!this.checked;}};
+ const other={checked:true,disabled:false,click(){this.checked=!this.checked;}};
+ const group={querySelectorAll:selector=>selector==='input[type="checkbox"]'?[checkbox]:selector.includes('label')?[]:[td]};
+ td.closest=selector=>selector.includes('horizontalPanelMM')?group:null;
+ const dialog={querySelectorAll:()=>[td]},button={};let entered,submitted=0;
+ const local={globalThis:{PickerManualMatchAdapter:{findDialog:()=>dialog,captureFields:()=>({dialog}),findSearchButton:()=>({button}),clearSearchFilters:()=>{checkbox.checked=false;other.checked=false;return {ok:true};},setInputValue:(field,value)=>{entered=value;field.value=value;},submitAndWait:async()=>{assert.equal(checkbox.checked,true);assert.equal(other.checked,false);assert.equal(td.value,'0067788');submitted++;return {status:'complete'};},restoreFields:()=>({ok:true})}}};
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/bookmark-links.js'),'utf8'),local);
+ const result=await local.globalThis.PickerBookmarkLinks.execute(['0067788']);
+ assert.equal(result.status,'complete');assert.equal(entered,'0067788');assert.equal(submitted,1);
+});
+
 test('a source SL_ID field is never used instead of a missing TD store-code field',()=>{
  assert.match(Links.findTdField({querySelectorAll:()=>[input('SL_ID')]}).error,/TDLINX_STORE_CODE field not found/);
 });

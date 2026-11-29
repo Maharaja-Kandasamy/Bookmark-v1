@@ -145,6 +145,30 @@ test('final Links search is awaited before completing and retains ranked results
  }
 });
 
+test('Search TD submits only the selected ranked TD and preserves the completed rankings',async()=>{
+ let ids, options;
+ const {controller,store}=setup({PickerBookmarkLinks:{execute:async(value,config)=>{ids=value;options=config;assert.equal(store.get().status,'waiting');assert.match(store.get().activeQuery.label,/0067788/);return {status:'complete',rows:[{slId:'0067788'}]};}}});
+ controller.scan();
+ const ranked=[{candidate:{slId:'0067788',bannerName:'Acme'}}];
+ store.set({results:ranked,resultsReady:true,status:'completed'});
+ const result=await controller.searchTd('0067788');
+ assert.deepEqual(Array.from(ids),['0067788']);
+ assert.equal(options.profile,'storeView');
+ assert.equal(options.session,undefined);
+ assert.equal(result.status,'complete');
+ assert.equal(store.get().results,ranked);
+ assert.equal(store.get().status,'completed');
+ assert.equal(store.get().tdSearchResult.tdId,'0067788');
+});
+
+test('Search TD rejects IDs outside the completed ranked results',async()=>{
+ let called=false;
+ const {controller,store}=setup({PickerBookmarkLinks:{execute:async()=>{called=true;return {status:'complete'};}}});
+ controller.scan();store.set({results:[{candidate:{slId:'0067788'}}],resultsReady:true});
+ const result=await controller.searchTd('9999999');
+ assert.equal(result.status,'incomplete');assert.equal(called,false);
+});
+
 test('cancel stops the final Links step without reporting completion',async()=>{
  let started;
  const ready=new Promise(resolve=>{started=resolve;});

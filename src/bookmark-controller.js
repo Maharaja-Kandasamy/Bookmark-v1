@@ -240,6 +240,44 @@
       }
     }
 
+    async function searchTd(tdId) {
+      if (destroyed) return {status:'cancelled',diagnostic:'Picker has been closed.'};
+      if (runBusy) return {status:'busy',diagnostic:'Wait for the current search to finish before searching a TD.'};
+      const id=String(tdId || '').trim();
+      const current=store.get() || {};
+      const exists=(current.results||[]).some(item=>String((item.candidate||item).slId||'').trim()===id);
+      if (!/^\d+$/.test(id) || !exists || current.resultsReady!==true) return {status:'incomplete',diagnostic:'This TD is not available in the completed ranked results.'};
+      const found=readSource(false);
+      if(found?.error || signature(found)!==signature(extraction)){
+        scan(found);
+        return {status:'incomplete',diagnostic:'The source record changed. Run checks again before searching this TD.'};
+      }
+      runBusy=true;
+      const searchRevision=revision;
+      const aborter=new AbortController();
+      completionAborter=aborter;
+      store.set({status:'waiting',activeQuery:{type:'links',label:`Searching TD ${id} in Links…`},tdSearchResult:null,diagnostic:`Searching TD ${id} in the Manual Match TD field. Other search filters are cleared.`});
+      let result;
+      try {
+        result=await root.PickerBookmarkLinks.execute([id],{profile:extraction?.profile,signal:aborter.signal,timeoutMs:queryTimeoutMs,stableMs,beforeSubmit:waitForContinue,
+          isCurrent:()=>{refresh();return !destroyed && revision===searchRevision;}});
+        await waitForContinue();
+        if(destroyed || revision!==searchRevision)return {status:'cancelled',diagnostic:'The source record changed during the TD search.'};
+        const status=result.status==='complete'?'completed':result.status==='cancelled'?'cancelled':'incomplete';
+        store.set({status,activeQuery:null,tdSearchResult:{tdId:id,...result},diagnostic:status==='completed'?`TD ${id} search completed in Links.`:result.diagnostic||`TD ${id} search did not complete.`});
+        return result;
+      } catch(error) {
+        if(destroyed || revision!==searchRevision)return {status:'cancelled',diagnostic:'The source record changed during the TD search.'};
+        const failed={status:'incomplete',diagnostic:`TD ${id} search failed: ${String(error?.message||'Unexpected error').split(/[\r\n]/)[0].slice(0,160)}`};
+        store.set({status:'incomplete',activeQuery:null,tdSearchResult:{tdId:id,...failed},diagnostic:failed.diagnostic});
+        return failed;
+      } finally {
+        clearPause();
+        if(completionAborter===aborter)completionAborter=null;
+        runBusy=false;
+      }
+    }
+
     function cancel() { clearPause(); runner?.cancel?.(); completionAborter?.abort(); }
     function pause() { if (!runner?.isActive?.() && !completionAborter) return; paused = true; runner?.pause?.(); store.set({status:'paused'}); }
     function resume() { if (!paused) return; clearPause(); runner?.resume?.(); store.set({status:completionAborter?'waiting':'running'}); }
@@ -256,7 +294,7 @@
       lifecycle.dispose();
       store.destroy();
     }
-    return { scan, refresh, run, pause, resume, cancel, openExternal, destroy };
+    return { scan, refresh, run, searchTd, pause, resume, cancel, openExternal, destroy };
   }
   root.PickerBookmarkController = { create };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

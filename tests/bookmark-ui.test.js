@@ -7,7 +7,10 @@ const src = name => fs.readFileSync(path.resolve(__dirname, '../src', name), 'ut
 
 test('bookmark robot contains required on-page controls without extension or Google scraper APIs', () => {
   const ui = src('bookmark-bot.js');
-  for (const label of ['Run All Checks','Retry Incomplete','Pause','Cancel','Google Address Search','Map Address Search','Copy Store Data','TD Copy','Full Copy','Kill Bot']) assert.match(ui, new RegExp(label));
+  for (const label of ['Run All Checks','Retry Incomplete','Pause','Cancel','Google Address Search','Map Address Search','Copy Store Data','Search TD','TD Copy','Full Copy','Kill Bot']) assert.match(ui, new RegExp(label));
+  assert.match(ui,/data-search-td=/);
+  assert.match(ui,/\.address-search'\)\.disabled=!address\(\)/);
+  assert.match(ui,/\.copy-store'\)\.disabled=!cleanStoreCopy/);
   assert.match(ui, /attachShadow/);
   assert.match(ui, /picker-bookmark-v1-host/);
   assert.doesNotMatch(ui, /chrome\./);
